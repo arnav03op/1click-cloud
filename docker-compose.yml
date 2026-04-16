@@ -1,0 +1,102 @@
+services:
+
+  # ---------------------------------------------------------------
+  # MySQL 8.0 — hosts both resource_db and billing_db
+  # ---------------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: poc-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d
+    networks:
+      - poc_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------
+  # Splunk Enterprise — HTTP Event Collector on port 8088
+  # ---------------------------------------------------------------
+  splunk:
+    image: splunk/splunk:latest
+    container_name: poc-splunk
+    restart: unless-stopped
+    environment:
+      SPLUNK_START_ARGS: "--accept-license"
+      SPLUNK_GENERAL_TERMS: "--accept-sgt-current-at-splunk"
+      SPLUNK_PASSWORD: "SplunkPoc123!"
+      SPLUNK_HEC_TOKEN: "poc-hec-token"
+    ports:
+      - "8000:8000"   # Splunk Web
+      - "8088:8088"   # HEC endpoint
+    volumes:
+      - splunk-data:/opt/splunk/var
+    networks:
+      - poc_network
+
+  # ---------------------------------------------------------------
+  # Resource Service (A) — Port 8081
+  # ---------------------------------------------------------------
+  resource-service:
+    build:
+      context: ./resource-service
+      dockerfile: Dockerfile
+    container_name: poc-resource-service
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/resource_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpass
+      BILLING_SERVICE_URL: http://billing-service:8082
+      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_TOKEN: poc-hec-token
+    depends_on:
+      mysql:
+        condition: service_healthy
+      splunk:
+        condition: service_started
+    networks:
+      - poc_network
+
+  # ---------------------------------------------------------------
+  # Billing Service (B) — Port 8082
+  # ---------------------------------------------------------------
+  billing-service:
+    build:
+      context: ./billing-service
+      dockerfile: Dockerfile
+    container_name: poc-billing-service
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/billing_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpass
+      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_TOKEN: poc-hec-token
+    depends_on:
+      mysql:
+        condition: service_healthy
+      splunk:
+        condition: service_started
+    networks:
+      - poc_network
+
+volumes:
+  mysql-data:
+  splunk-data:
+
+networks:
+  poc_network:
+    driver: bridge

@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -25,6 +26,7 @@ public class ResourceController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "Create a cloud resource",
                description = "Provisions a new resource and deducts cost from the team's budget. " +
                              "Rolls back if the budget is insufficient.")
@@ -34,6 +36,7 @@ public class ResourceController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "List all resources (paginated)")
     public ResponseEntity<Page<CloudResource>> getAllResources(
             @PageableDefault(size = 10, sort = "createdAt") Pageable pageable) {
@@ -41,12 +44,14 @@ public class ResourceController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "Get a resource by ID")
     public ResponseEntity<CloudResource> getResourceById(@PathVariable Long id) {
         return ResponseEntity.ok(resourceService.getResourceById(id));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update a resource")
     public ResponseEntity<CloudResource> updateResource(@PathVariable Long id,
                                                         @Valid @RequestBody ResourceRequest request) {
@@ -54,8 +59,10 @@ public class ResourceController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Terminate a resource (soft delete)")
     public ResponseEntity<CloudResource> terminateResource(@PathVariable Long id) {
         return ResponseEntity.ok(resourceService.terminateResource(id));
     }
 }
+

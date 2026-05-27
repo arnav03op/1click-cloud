@@ -1,7 +1,7 @@
 services:
 
   # ---------------------------------------------------------------
-  # MySQL 8.0 — hosts both resource_db and billing_db
+  # MySQL 8.0 — hosts resource_db, billing_db, and auth_db
   # ---------------------------------------------------------------
   mysql:
     image: mysql:8.0
@@ -43,6 +43,32 @@ services:
       - poc_network
 
   # ---------------------------------------------------------------
+  # Auth Service — Port 8083 (JWT Authentication & Authorization)
+  # ---------------------------------------------------------------
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    container_name: poc-auth-service
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpass
+      JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
+      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_TOKEN: poc-hec-token
+    depends_on:
+      mysql:
+        condition: service_healthy
+      splunk:
+        condition: service_started
+    networks:
+      - poc_network
+
+  # ---------------------------------------------------------------
   # Resource Service (A) — Port 8081
   # ---------------------------------------------------------------
   resource-service:
@@ -58,6 +84,8 @@ services:
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: rootpass
       BILLING_SERVICE_URL: http://billing-service:8082
+      INTERNAL_SERVICE_SECRET: poc-internal-secret-key
+      JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
       SPLUNK_HEC_URL: http://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
     depends_on:
@@ -83,12 +111,42 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/billing_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: rootpass
+      INTERNAL_SERVICE_SECRET: poc-internal-secret-key
+      JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
       SPLUNK_HEC_URL: http://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
     depends_on:
       mysql:
         condition: service_healthy
       splunk:
+        condition: service_started
+    networks:
+      - poc_network
+
+  # ---------------------------------------------------------------
+  # API Gateway — Port 8080 (single entry point + JWT validation)
+  # ---------------------------------------------------------------
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: poc-api-gateway
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8083
+      RESOURCE_SERVICE_URL: http://resource-service:8081
+      BILLING_SERVICE_URL: http://billing-service:8082
+      JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
+      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_TOKEN: poc-hec-token
+    depends_on:
+      auth-service:
+        condition: service_started
+      resource-service:
+        condition: service_started
+      billing-service:
         condition: service_started
     networks:
       - poc_network
@@ -100,3 +158,4 @@ volumes:
 networks:
   poc_network:
     driver: bridge
+

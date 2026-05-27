@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      mvc:
+        routes:
+          # Route requests to Auth Service
+          - id: auth-service
+            uri: ${AUTH_SERVICE_URL:http://localhost:8083}
+            predicates:
+              - Path=/api/auth/**
+
+          # Route requests to Resource Service
+          - id: resource-service
+            uri: ${RESOURCE_SERVICE_URL:http://localhost:8081}
+            predicates:
+              - Path=/api/resources/**
+
+          # Route requests to Billing Service — budgets
+          - id: billing-service-budgets
+            uri: ${BILLING_SERVICE_URL:http://localhost:8082}
+            predicates:
+              - Path=/api/budgets/**
+
+          # Route requests to Billing Service — billing logs
+          - id: billing-service-logs
+            uri: ${BILLING_SERVICE_URL:http://localhost:8082}
+            predicates:
+              - Path=/api/billing-logs/**
+
+# JWT Configuration (shared secret with auth-service)
+jwt:
+  secret: ${JWT_SECRET:mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!}
+

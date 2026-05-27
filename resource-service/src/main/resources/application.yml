@@ -28,3 +28,12 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+# Internal service secret for Feign inter-service calls
+internal-service:
+  secret: ${INTERNAL_SERVICE_SECRET:poc-internal-secret-key}
+
+# JWT secret (same key used by auth-service and api-gateway) for direct Swagger auth
+jwt:
+  secret: ${JWT_SECRET:mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!}
+

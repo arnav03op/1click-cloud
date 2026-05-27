@@ -6,6 +6,7 @@ A microservices proof-of-concept demonstrating cloud resource provisioning with 
 
 | Service | Port | Database | Description |
 |---------|------|----------|-------------|
+| **API Gateway** | 8080 | — | Single entry point, routes requests to backend services |
 | **Resource Service (A)** | 8081 | `resource_db` | CRUD for cloud assets (VM, Storage, DB) |
 | **Billing Service (B)** | 8082 | `billing_db` | Team budgets, cost deduction, billing logs |
 | **MySQL 8.0** | 3306 | — | Shared database server |
@@ -14,12 +15,16 @@ A microservices proof-of-concept demonstrating cloud resource provisioning with 
 ### Communication Flow
 
 ```
-Client → Resource Service (A) --[OpenFeign]--> Billing Service (B)
-                |                                      |
-                v                                      v
-           resource_db                            billing_db
-                \                                     /
-                 +-----> Splunk (HEC port 8088) <----+
+Client → API Gateway (8080)
+              |
+              +--/api/resources/**--→ Resource Service (A) --[OpenFeign]--→ Billing Service (B)
+              |                              |                                      |
+              +--/api/budgets/**---→ Billing Service (B)                             |
+              +--/api/billing-logs/**-→ Billing Service (B)                          |
+                                             v                                      v
+                                        resource_db                            billing_db
+                                             \                                     /
+                                              +----→ Splunk (HEC port 8088) ←----+
 ```
 
 ---
@@ -42,6 +47,7 @@ Wait ~60 seconds for MySQL health check and Spring Boot startup.
 
 | URL | Service |
 |-----|---------|
+| http://localhost:8080 | API Gateway (single entry point) |
 | http://localhost:8081/swagger-ui.html | Resource Service Swagger |
 | http://localhost:8082/swagger-ui.html | Billing Service Swagger |
 | http://localhost:8000 | Splunk Web (login: `admin` / `SplunkPoc123!`) |
@@ -155,6 +161,12 @@ mvn clean package -DskipTests
 java -jar target/resource-service-1.0.0.jar \
   --spring.datasource.url=jdbc:mysql://localhost:3306/resource_db?useSSL=false&allowPublicKeyRetrieval=true \
   --billing-service.url=http://localhost:8082
+
+# Build & run API Gateway
+cd api-gateway
+mvn clean package -DskipTests
+java -jar target/api-gateway-1.0.0.jar
+# Gateway runs on port 8080 and routes to localhost:8081 and localhost:8082
 ```
 
 ---
@@ -165,6 +177,7 @@ java -jar target/resource-service-1.0.0.jar \
 |------------|---------|
 | Java 17 | Language runtime |
 | Spring Boot 3.2.5 | Application framework |
+| Spring Cloud Gateway MVC | API Gateway / request routing |
 | Spring Data JPA | ORM / Database access |
 | Spring Cloud OpenFeign | Declarative HTTP client |
 | MySQL 8.0 | Relational database |

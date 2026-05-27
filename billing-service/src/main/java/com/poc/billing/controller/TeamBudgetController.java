@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -27,6 +28,7 @@ public class TeamBudgetController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create a team budget")
     public ResponseEntity<TeamBudget> createBudget(@Valid @RequestBody TeamBudgetRequest request) {
         TeamBudget created = billingService.createBudget(request);
@@ -34,6 +36,7 @@ public class TeamBudgetController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "List all team budgets (paginated)")
     public ResponseEntity<Page<TeamBudget>> getAllBudgets(
             @PageableDefault(size = 10, sort = "createdAt") Pageable pageable) {
@@ -41,6 +44,7 @@ public class TeamBudgetController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "Get a team budget by ID")
     public ResponseEntity<TeamBudget> getBudgetById(@PathVariable Long id) {
         return ResponseEntity.ok(billingService.getBudgetById(id));
@@ -48,7 +52,7 @@ public class TeamBudgetController {
 
     @PostMapping("/{teamId}/deduct")
     @Operation(summary = "Deduct cost from a team's budget",
-               description = "Called by Resource Service during provisioning. Returns 400 if insufficient funds.")
+               description = "Called by Resource Service during provisioning (internal). Returns 400 if insufficient funds.")
     public ResponseEntity<BudgetDeductionResponse> deductBudget(
             @PathVariable Long teamId,
             @RequestBody BudgetDeductionRequest request) {
@@ -56,3 +60,4 @@ public class TeamBudgetController {
         return ResponseEntity.ok(response);
     }
 }
+

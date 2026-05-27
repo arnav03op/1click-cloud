@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -22,6 +23,7 @@ public class BillingLogController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "List all billing logs (paginated)")
     public ResponseEntity<Page<BillingLog>> getAllBillingLogs(
             @PageableDefault(size = 10, sort = "createdAt") Pageable pageable) {
@@ -29,6 +31,7 @@ public class BillingLogController {
     }
 
     @GetMapping("/team/{teamId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     @Operation(summary = "List billing logs for a specific team (paginated)")
     public ResponseEntity<Page<BillingLog>> getBillingLogsByTeam(
             @PathVariable Long teamId,
@@ -36,3 +39,4 @@ public class BillingLogController {
         return ResponseEntity.ok(billingService.getBillingLogsByTeam(teamId, pageable));
     }
 }
+

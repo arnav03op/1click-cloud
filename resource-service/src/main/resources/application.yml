@@ -17,6 +17,9 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
 
 # Feign target for Billing Service
 billing-service:
@@ -37,3 +40,14 @@ internal-service:
 jwt:
   secret: ${JWT_SECRET:mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!}
 
+# AWS / LocalStack Configuration
+aws:
+  use-localstack: ${AWS_USE_LOCALSTACK:true}
+  endpoint: ${AWS_ENDPOINT:http://localhost:4566}
+  region: ${AWS_REGION:us-east-1}
+  access-key: ${AWS_ACCESS_KEY:test}
+  secret-key: ${AWS_SECRET_KEY:test}
+  ec2:
+    ami-id: ${AWS_EC2_AMI_ID:ami-1234567890abcdef0}
+    subnet-id: ${AWS_EC2_SUBNET_ID:}
+    security-group-ids: ${AWS_EC2_SECURITY_GROUP_IDS:}

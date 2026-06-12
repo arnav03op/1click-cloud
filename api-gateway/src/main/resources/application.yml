@@ -32,6 +32,12 @@ spring:
             predicates:
               - Path=/api/billing-logs/**
 
+          # Route requests to Notification Service
+          - id: notification-service
+            uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8084}
+            predicates:
+              - Path=/api/notifications/**
+
 # JWT Configuration (shared secret with auth-service)
 jwt:
   secret: ${JWT_SECRET:mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!}

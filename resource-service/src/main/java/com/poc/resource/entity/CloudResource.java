@@ -18,6 +18,9 @@ public class CloudResource {
     @Column(nullable = false, length = 50)
     private String type; // VM, STORAGE_BUCKET, DATABASE
 
+    @Column(name = "aws_resource_id")
+    private String awsResourceId;
+
     @Column(name = "team_id", nullable = false)
     private Long teamId;
 
@@ -64,6 +67,14 @@ public class CloudResource {
         this.type = type;
     }
 
+    public String getAwsResourceId() {
+        return awsResourceId;
+    }
+
+    public void setAwsResourceId(String awsResourceId) {
+        this.awsResourceId = awsResourceId;
+    }
+
     public Long getTeamId() {
         return teamId;
     }
@@ -95,4 +106,5 @@ public class CloudResource {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
+
 }

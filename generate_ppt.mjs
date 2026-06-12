@@ -93,7 +93,7 @@ function addCard(slide, x, y, w, h, title, bullets, color = C.accent) {
   });
 }
 
-const TOTAL_SLIDES = 10;
+const TOTAL_SLIDES = 14;
 let slideNum = 0;
 
 // ════════════════════════════════════════════════════════════════════
@@ -179,7 +179,11 @@ let slideNum = 0;
     { num: "06", title: "Billing Service APIs",         color: C.red },
     { num: "07", title: "Cross-Service Communication",  color: C.accent },
     { num: "08", title: "Transactional Rollback Demo",  color: C.green },
-    { num: "09", title: "Infrastructure & Observability", color: C.orange },
+    { num: "09", title: "Frontend & Client Interaction", color: C.orange },
+    { num: "10", title: "Database Schemas",             color: C.purple },
+    { num: "11", title: "Infrastructure & Observability", color: C.red },
+    { num: "12", title: "In-App Team Messenger",        color: C.accent },
+    { num: "13", title: "Future Scopes",                color: C.accentLt },
   ];
 
   items.forEach((item, i) => {
@@ -786,8 +790,152 @@ let slideNum = 0;
 }
 
 // ════════════════════════════════════════════════════════════════════
+// SLIDE 11 — Frontend & Client Interaction
+// ════════════════════════════════════════════════════════════════════
+{
+  slideNum++;
+  const slide = pptx.addSlide();
+  addBackground(slide);
+  addSectionTag(slide, "09 — FRONTEND LAYER");
+  addTitle(slide, "Frontend & Client Interaction");
+  addFooter(slide, slideNum, TOTAL_SLIDES);
+
+  addCard(slide, 0.4, 1.7, 12.5, 2.0, "⚛️ Vite + React SPA", [
+    "A modern Single Page Application (SPA) built using React and Vite.",
+    "Implements a fully interactive dashboard for visualizing cloud resources and budgets.",
+    "Role-Based Access Control (RBAC): Admin users can terminate resources, while normal users are restricted to viewing and provisioning.",
+  ], C.accent);
+
+  addCard(slide, 0.4, 4.0, 12.5, 2.8, "🔐 Authentication & Request Flow", [
+    "1. Login/Register: User submits credentials to Auth Service via the React UI.",
+    "2. Token Storage: Upon success, a JWT (JSON Web Token) is securely stored in localStorage.",
+    "3. API Calls: For every action (e.g., fetching resources), React attaches the JWT in the 'Authorization: Bearer <token>' header.",
+    "4. Gateway Routing: The API Gateway intercepts the request, validates the JWT signature, and routes it to the target microservice.",
+    "5. Error Handling: Invalid tokens or unauthorized actions trigger 401/403 responses, seamlessly caught by React Error Boundaries."
+  ], C.green);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SLIDE 12 — Database Schemas
+// ════════════════════════════════════════════════════════════════════
+{
+  slideNum++;
+  const slide = pptx.addSlide();
+  addBackground(slide);
+  addSectionTag(slide, "10 — DATABASE SCHEMAS");
+  addTitle(slide, "Microservice Database Schemas");
+  addSubtitle(slide, "Isolated MySQL 8.0 databases for each service domain.");
+  addFooter(slide, slideNum, TOTAL_SLIDES);
+
+  const resourceRows = [
+    [{ text: "resource_db.cloud_resources", options: { bold: true, fontSize: 12, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", colSpan: 3 } }],
+    [{ text: "Column", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }, { text: "Type", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }, { text: "Description", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }],
+    ["id", "BIGINT (PK)", "Auto-incrementing primary key"],
+    ["name", "VARCHAR", "Display name (e.g., 'Database-1')"],
+    ["type", "VARCHAR", "Enum: VM, STORAGE, DATABASE, etc."],
+    ["team_id", "BIGINT", "Associated team identifier"],
+    ["cost_per_hour", "DECIMAL", "Hourly cost of the resource"],
+    ["status", "VARCHAR", "Enum: ACTIVE, TERMINATED"],
+  ];
+
+  slide.addTable(resourceRows.map(row => row.map(cell => typeof cell === "string" ? { text: cell, options: { fontSize: 10, color: C.grayLt, fill: { color: C.tableBg } } } : cell)), {
+    x: 0.4, y: 2.1, w: 6.0, colW: [1.2, 1.8, 3.0], rowH: 0.45, border: { type: "solid", pt: 0.5, color: C.grayDk }
+  });
+
+  const budgetRows = [
+    [{ text: "billing_db.team_budgets", options: { bold: true, fontSize: 12, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", colSpan: 3 } }],
+    [{ text: "Column", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }, { text: "Type", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }, { text: "Description", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }],
+    ["id", "BIGINT (PK)", "Auto-incrementing primary key"],
+    ["team_name", "VARCHAR", "Display name of the team"],
+    ["total_budget", "DECIMAL", "Total allocated funds"],
+    ["used_budget", "DECIMAL", "Running sum of consumed funds"],
+  ];
+
+  slide.addTable(budgetRows.map(row => row.map(cell => typeof cell === "string" ? { text: cell, options: { fontSize: 10, color: C.grayLt, fill: { color: C.tableBg } } } : cell)), {
+    x: 6.7, y: 2.1, w: 6.2, colW: [1.2, 1.8, 3.2], rowH: 0.45, border: { type: "solid", pt: 0.5, color: C.grayDk }
+  });
+
+  const logRows = [
+    [{ text: "billing_db.billing_logs", options: { bold: true, fontSize: 12, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", colSpan: 3 } }],
+    [{ text: "Column", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }, { text: "Type", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }, { text: "Description", options: { bold: true, color: C.white, fill: { color: C.tableAlt } } }],
+    ["id", "BIGINT (PK)", "Auto-incrementing primary key"],
+    ["team_id", "BIGINT", "Associated team identifier"],
+    ["resource_name", "VARCHAR", "Name of the provisioned resource"],
+    ["amount", "DECIMAL", "Deduction or refund amount"],
+    ["action", "VARCHAR", "Enum: DEDUCTION, REFUND"],
+  ];
+
+  slide.addTable(logRows.map(row => row.map(cell => typeof cell === "string" ? { text: cell, options: { fontSize: 10, color: C.grayLt, fill: { color: C.tableBg } } } : cell)), {
+    x: 6.7, y: 5.0, w: 6.2, colW: [1.2, 1.8, 3.2], rowH: 0.45, border: { type: "solid", pt: 0.5, color: C.grayDk }
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SLIDE 13 — Team Messenger
+// ════════════════════════════════════════════════════════════════════
+{
+  slideNum++;
+  const slide = pptx.addSlide();
+  addBackground(slide);
+  addSectionTag(slide, "11 — NEW FEATURE");
+  addTitle(slide, "In-App Resource & Team Messenger");
+  addSubtitle(slide, "Real-time context-aware collaboration right next to your cloud resources.");
+  addFooter(slide, slideNum, TOTAL_SLIDES);
+
+  addCard(slide, 0.4, 1.8, 6.0, 2.2, "💬 Context-Aware Chat", [
+    "Users can click a 'Chat' button on any Resource or Budget.",
+    "A sleek Glassmorphic drawer slides in, scoped specifically to that entity.",
+    "Brings teams together to discuss technical details, cost issues, or status changes without leaving the platform.",
+  ], C.accentLt);
+
+  addCard(slide, 6.9, 1.8, 6.0, 2.2, "⚡ Real-Time SSE Integration", [
+    "Powered by Server-Sent Events (SSE) and RabbitMQ.",
+    "When a user sends a message, it's instantly broadcasted to all connected clients viewing that same resource.",
+    "Ensures instant feedback without manual page refreshes or heavy long-polling.",
+  ], C.green);
+
+  addCard(slide, 0.4, 4.3, 12.5, 2.2, "🛠️ Technical Implementation", [
+    "Backend: Notification Service was augmented with Spring Data JPA and MySQL to persist message history. Messages are published to RabbitMQ exchange 'poc.activity.exchange'.",
+    "Frontend: Implemented 'ChatDrawer.jsx' in React, maintaining its own isolated EventSource connection for real-time updates.",
+    "Integration: Seamlessly embedded into the existing 'Resources' and 'Budgets' data grids.",
+  ], C.purple);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SLIDE 14 — Future Scopes
+// ════════════════════════════════════════════════════════════════════
+{
+  slideNum++;
+  const slide = pptx.addSlide();
+  addBackground(slide);
+  addSectionTag(slide, "12 — FUTURE SCOPES");
+  addTitle(slide, "Future Scopes & Enhancements");
+  addFooter(slide, slideNum, TOTAL_SLIDES);
+
+  addCard(slide, 0.4, 1.8, 6.0, 2.2, "🌍 Infrastructure as Code (IaC) Integration", [
+    "Terraform/Pulumi: Integrate with Terraform Cloud API to dynamically provision actual physical infrastructure on AWS/GCP.",
+    "Asynchronous Workers: Implement Kafka to handle long-running infrastructure creation tasks without blocking the UI.",
+  ], C.accent);
+
+  addCard(slide, 6.9, 1.8, 6.0, 2.2, "💸 Real-World Billing Integrations", [
+    "Payment Gateways: Integrate Stripe API to allow teams to purchase and top-up real budgets with credit cards.",
+    "Cloud Cost APIs: Sync with AWS Cost Explorer to track live fractional spend instead of static hourly estimations.",
+  ], C.green);
+
+  addCard(slide, 0.4, 4.3, 6.0, 2.2, "🛡️ Enterprise Authentication", [
+    "Identity Providers: Replace the local JWT Auth Service with an OAuth2/OIDC provider (Okta, Keycloak, or Entra ID).",
+    "SSO Integration: Enable Single Sign-On for internal enterprise users.",
+  ], C.purple);
+
+  addCard(slide, 6.9, 4.3, 6.0, 2.2, "📈 Advanced Observability & Metrics", [
+    "Prometheus & Grafana: Expose Spring Boot Actuator endpoints to track active microservice health and JVM metrics.",
+    "Distributed Tracing: Add Micrometer Tracing (Zipkin/Jaeger) to track a request's journey across Gateway -> Resource -> Billing.",
+  ], C.orange);
+}
+
+// ════════════════════════════════════════════════════════════════════
 // SAVE
 // ════════════════════════════════════════════════════════════════════
-const outputPath = "Cloud_Resource_Provisioning_Billing_POC.pptx";
+const outputPath = "POC_Cloud_Presentation.pptx";
 await pptx.writeFile({ fileName: outputPath });
 console.log(`✅ Presentation saved to: ${outputPath}`);

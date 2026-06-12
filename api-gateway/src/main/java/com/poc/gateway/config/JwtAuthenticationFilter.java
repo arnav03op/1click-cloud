@@ -33,7 +33,9 @@ public class JwtAuthenticationFilter implements Filter {
      * Paths that do NOT require a JWT token.
      */
     private static final List<String> PUBLIC_PATHS = List.of(
-            "/api/auth/login"
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/notifications/stream"
     );
 
     @Value("${jwt.secret:mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!}")
@@ -52,8 +54,8 @@ public class JwtAuthenticationFilter implements Filter {
 
         String path = httpRequest.getRequestURI();
 
-        // Skip JWT validation for public paths
-        if (isPublicPath(path)) {
+        // Skip JWT validation for public paths and OPTIONS requests (CORS preflight)
+        if (httpRequest.getMethod().equalsIgnoreCase("OPTIONS") || isPublicPath(path)) {
             chain.doFilter(request, response);
             return;
         }

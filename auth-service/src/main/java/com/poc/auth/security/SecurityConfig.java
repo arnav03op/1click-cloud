@@ -64,8 +64,10 @@ public class SecurityConfig {
                     "/v3/api-docs/**",
                     "/v3/api-docs"
                 ).permitAll()
-                // Register requires ADMIN role
-                .requestMatchers(HttpMethod.POST, "/api/auth/register").hasRole("ADMIN")
+                // Register is open to everyone
+                .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
+                // Allow CORS preflight requests
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // Everything else needs authentication
                 .anyRequest().authenticated()
             )

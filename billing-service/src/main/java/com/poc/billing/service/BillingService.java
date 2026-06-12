@@ -18,6 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.poc.billing.config.RabbitMQConfig;
+import com.poc.billing.model.ActivityEvent;
+
 @Service
 public class BillingService {
 
@@ -25,11 +30,17 @@ public class BillingService {
 
     private final TeamBudgetRepository budgetRepository;
     private final BillingLogRepository billingLogRepository;
+    private final RabbitTemplate rabbitTemplate;
+    private final ObjectMapper objectMapper;
 
     public BillingService(TeamBudgetRepository budgetRepository,
-                          BillingLogRepository billingLogRepository) {
+                          BillingLogRepository billingLogRepository,
+                          RabbitTemplate rabbitTemplate,
+                          ObjectMapper objectMapper) {
         this.budgetRepository = budgetRepository;
         this.billingLogRepository = billingLogRepository;
+        this.rabbitTemplate = rabbitTemplate;
+        this.objectMapper = objectMapper;
     }
 
     // ===================== Team Budget CRUD =====================
@@ -43,6 +54,16 @@ public class BillingService {
 
         TeamBudget saved = budgetRepository.save(budget);
         LOG.info("Created budget for team '{}' with total=${}", saved.getTeamName(), saved.getTotalBudget());
+
+        try {
+            ActivityEvent event = new ActivityEvent("BUDGET_CREATED", "Budget for " + saved.getTeamName(), saved.getId());
+            String jsonMessage = objectMapper.writeValueAsString(event);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, RabbitMQConfig.ROUTING_KEY, jsonMessage);
+            LOG.info("Published BUDGET_CREATED event to RabbitMQ for team '{}'", saved.getTeamName());
+        } catch (Exception e) {
+            LOG.error("Failed to publish RabbitMQ event", e);
+        }
+
         return saved;
     }
 

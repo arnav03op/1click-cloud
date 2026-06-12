@@ -31,7 +31,7 @@ services:
     restart: unless-stopped
     environment:
       SPLUNK_START_ARGS: "--accept-license"
-      SPLUNK_GENERAL_TERMS: "--accept-sgt-current-at-splunk"
+      SPLUNK_GENERAL_TERMS: "--accept-sgt-current-at-splunk-com"
       SPLUNK_PASSWORD: "SplunkPoc123!"
       SPLUNK_HEC_TOKEN: "poc-hec-token"
     ports:
@@ -41,6 +41,41 @@ services:
       - splunk-data:/opt/splunk/var
     networks:
       - poc_network
+
+  # ---------------------------------------------------------------
+  # RabbitMQ — Message Broker for Events
+  # ---------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: poc-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    volumes:
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+    networks:
+      - poc_network
+
+  # ---------------------------------------------------------------
+  # LocalStack — AWS Emulator for S3, EC2, etc.
+  # ---------------------------------------------------------------
+  localstack:
+    image: localstack/localstack:3.4.0
+    container_name: poc-localstack
+    restart: unless-stopped
+    ports:
+      - "4566:4566"            # LocalStack Gateway
+      - "4510-4559:4510-4559"  # External services port range
+    environment:
+      - DEBUG=1
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "localstack-data:/var/lib/localstack"
+    networks:
+      - poc_network
+
 
   # ---------------------------------------------------------------
   # Auth Service — Port 8083 (JWT Authentication & Authorization)
@@ -58,7 +93,7 @@ services:
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: rootpass
       JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
-      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_URL: https://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
     depends_on:
       mysql:
@@ -86,12 +121,23 @@ services:
       BILLING_SERVICE_URL: http://billing-service:8082
       INTERNAL_SERVICE_SECRET: poc-internal-secret-key
       JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
-      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_URL: https://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      # --- ADD YOUR REAL AWS KEYS HERE ---
+      AWS_USE_LOCALSTACK: false
+      AWS_ACCESS_KEY_ID: your_access_key
+      AWS_SECRET_ACCESS_KEY: your_secret_key
+      AWS_REGION: eu-north-1
+      AWS_EC2_AMI_ID: ami-05ec2ffaee0a0e6d4
+      AWS_EC2_INSTANCE_TYPE: t3.micro
     depends_on:
       mysql:
         condition: service_healthy
       splunk:
+        condition: service_started
+      rabbitmq:
         condition: service_started
     networks:
       - poc_network
@@ -113,13 +159,46 @@ services:
       SPRING_DATASOURCE_PASSWORD: rootpass
       INTERNAL_SERVICE_SECRET: poc-internal-secret-key
       JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
-      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_URL: https://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
     depends_on:
       mysql:
         condition: service_healthy
       splunk:
         condition: service_started
+      rabbitmq:
+        condition: service_started
+    networks:
+      - poc_network
+
+  # ---------------------------------------------------------------
+  # Notification Service — Port 8084 (SSE Event Streaming)
+  # ---------------------------------------------------------------
+  notification-service:
+    build:
+      context: ./notification-service
+      dockerfile: Dockerfile
+    container_name: poc-notification-service
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPLUNK_HEC_URL: https://splunk:8088
+      SPLUNK_HEC_TOKEN: poc-hec-token
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/notification_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpass
+    depends_on:
+      rabbitmq:
+        condition: service_started
+      splunk:
+        condition: service_started
+      mysql:
+        condition: service_healthy
     networks:
       - poc_network
 
@@ -138,8 +217,9 @@ services:
       AUTH_SERVICE_URL: http://auth-service:8083
       RESOURCE_SERVICE_URL: http://resource-service:8081
       BILLING_SERVICE_URL: http://billing-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
       JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
-      SPLUNK_HEC_URL: http://splunk:8088
+      SPLUNK_HEC_URL: https://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
     depends_on:
       auth-service:
@@ -148,12 +228,15 @@ services:
         condition: service_started
       billing-service:
         condition: service_started
+      notification-service:
+        condition: service_started
     networks:
       - poc_network
 
 volumes:
   mysql-data:
   splunk-data:
+  localstack-data:
 
 networks:
   poc_network:

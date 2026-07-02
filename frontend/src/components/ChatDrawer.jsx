@@ -73,7 +73,7 @@ const ChatDrawer = ({ isOpen, onClose, entityType, entityId, entityName }) => {
     <div className="chat-drawer-overlay" onClick={onClose}>
       <div className="chat-drawer" onClick={(e) => e.stopPropagation()}>
         <div className="chat-drawer-header">
-          <h3>💬 Discussion: {entityName}</h3>
+          <h3>{entityName}</h3>
           <button className="close-btn" onClick={onClose}>&times;</button>
         </div>
 

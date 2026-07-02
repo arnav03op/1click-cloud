@@ -76,6 +76,22 @@ services:
     networks:
       - poc_network
 
+  # ---------------------------------------------------------------
+  # Jaeger — Distributed Tracing (OpenTelemetry Collector + UI)
+  # ---------------------------------------------------------------
+  jaeger:
+    image: jaegertracing/jaeger:2.1.0
+    container_name: poc-jaeger
+    restart: unless-stopped
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686"     # Jaeger Web UI
+      - "4317:4317"       # OTLP gRPC receiver
+      - "4318:4318"       # OTLP HTTP receiver
+    networks:
+      - poc_network
+
 
   # ---------------------------------------------------------------
   # Auth Service — Port 8083 (JWT Authentication & Authorization)
@@ -95,7 +111,10 @@ services:
       JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
       SPLUNK_HEC_URL: https://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     depends_on:
+      jaeger:
+        condition: service_started
       mysql:
         condition: service_healthy
       splunk:
@@ -125,14 +144,30 @@ services:
       SPLUNK_HEC_TOKEN: poc-hec-token
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
-      # --- ADD YOUR REAL AWS KEYS HERE ---
-      AWS_USE_LOCALSTACK: false
-      AWS_ACCESS_KEY_ID: your_access_key
-      AWS_SECRET_ACCESS_KEY: your_secret_key
+      AWS_USE_LOCALSTACK: "false"
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-your_access_key}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-your_secret_key}
+      AWS_ENDPOINT: http://poc-localstack:4566
       AWS_REGION: eu-north-1
       AWS_EC2_AMI_ID: ami-05ec2ffaee0a0e6d4
       AWS_EC2_INSTANCE_TYPE: t3.micro
+      # --- GCP (multi-cloud) ---
+      # Cloud Storage & Pub/Sub use REAL Google clients when a service-account key is mounted
+      # (see the volumes section below). Compute/Firestore/GKE remain simulated.
+      # If no key is present, these types transparently fall back to simulation.
+      GCP_ENABLED: "true"
+      GCP_PROJECT_ID: "your-gcp-project-id"        # <-- REPLACE with your real GCP project id
+      GCP_USE_EMULATOR: "false"
+      GCP_REGION: "us-central1"
+      # Application Default Credentials: path to the mounted service-account JSON key (see volumes)
+      GOOGLE_APPLICATION_CREDENTIALS: /secrets/gcp-key.json
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    volumes:
+      # Place your service-account key at ./resource-service/gcp-secrets/gcp-key.json
+      - ./resource-service/gcp-secrets:/secrets:ro
     depends_on:
+      jaeger:
+        condition: service_started
       mysql:
         condition: service_healthy
       splunk:
@@ -163,7 +198,10 @@ services:
       SPLUNK_HEC_TOKEN: poc-hec-token
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     depends_on:
+      jaeger:
+        condition: service_started
       mysql:
         condition: service_healthy
       splunk:
@@ -192,7 +230,17 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/notification_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: rootpass
+      RESOURCE_SERVICE_URL: http://resource-service:8081
+      BILLING_SERVICE_URL: http://billing-service:8082
+      AUTH_SERVICE_URL: http://auth-service:8083
+      INTERNAL_SERVICE_SECRET: poc-internal-secret-key
+      GROQ_API_KEY: ${GROQ_API_KEY:-your_groq_api_key}
+      GROQ_BASE_URL: ${GROQ_BASE_URL:-https://api.groq.com/openai}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     depends_on:
+      jaeger:
+        condition: service_started
       rabbitmq:
         condition: service_started
       splunk:
@@ -221,7 +269,10 @@ services:
       JWT_SECRET: mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!
       SPLUNK_HEC_URL: https://splunk:8088
       SPLUNK_HEC_TOKEN: poc-hec-token
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     depends_on:
+      jaeger:
+        condition: service_started
       auth-service:
         condition: service_started
       resource-service:

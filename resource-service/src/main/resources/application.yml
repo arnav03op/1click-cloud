@@ -51,3 +51,25 @@ aws:
     ami-id: ${AWS_EC2_AMI_ID:ami-1234567890abcdef0}
     subnet-id: ${AWS_EC2_SUBNET_ID:}
     security-group-ids: ${AWS_EC2_SECURITY_GROUP_IDS:}
+
+# GCP Configuration
+gcp:
+  enabled: ${GCP_ENABLED:false}
+  project-id: ${GCP_PROJECT_ID:my-poc-project}
+  use-emulator: ${GCP_USE_EMULATOR:true}
+  credentials-path: ${GCP_CREDENTIALS_PATH:}
+  region: ${GCP_REGION:us-central1}
+  compute:
+    machine-type: ${GCP_COMPUTE_MACHINE_TYPE:e2-micro}
+    image-family: ${GCP_COMPUTE_IMAGE_FAMILY:debian-12}
+
+# ─── Distributed Tracing (OpenTelemetry → Jaeger) ───
+management:
+  tracing:
+    sampling:
+      probability: 1.0      # Trace 100% of requests (use 0.1 for 10% in production)
+    propagation:
+      type: w3c              # W3C Trace Context (traceparent header)
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces

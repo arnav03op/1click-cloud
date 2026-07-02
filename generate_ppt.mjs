@@ -6,7 +6,7 @@ const pptx = new PptxGenJS();
 pptx.author = "Arnav Gupta";
 pptx.company = "ZapCom Solutions Pvt. Ltd.";
 pptx.subject = "Cloud Resource Provisioning & Billing — POC";
-pptx.title = "Cloud Resource Provisioning & Billing POC";
+pptx.title = "Cloud_POC_Full_Presentation_V3";
 pptx.layout = "LAYOUT_WIDE"; // 13.33 × 7.5 in
 
 // ── Colour palette ─────────────────────────────────────────────────
@@ -93,7 +93,7 @@ function addCard(slide, x, y, w, h, title, bullets, color = C.accent) {
   });
 }
 
-const TOTAL_SLIDES = 14;
+const TOTAL_SLIDES = 16;
 let slideNum = 0;
 
 // ════════════════════════════════════════════════════════════════════
@@ -177,37 +177,41 @@ let slideNum = 0;
     { num: "04", title: "Tech Stack",                   color: C.orange },
     { num: "05", title: "Resource Service APIs",        color: C.purple },
     { num: "06", title: "Billing Service APIs",         color: C.red },
-    { num: "07", title: "Cross-Service Communication",  color: C.accent },
-    { num: "08", title: "Transactional Rollback Demo",  color: C.green },
-    { num: "09", title: "Frontend & Client Interaction", color: C.orange },
-    { num: "10", title: "Database Schemas",             color: C.purple },
-    { num: "11", title: "Infrastructure & Observability", color: C.red },
-    { num: "12", title: "In-App Team Messenger",        color: C.accent },
-    { num: "13", title: "Future Scopes",                color: C.accentLt },
+    { num: "07", title: "Auth Service APIs",            color: C.accent },
+    { num: "08", title: "Notification Service APIs",    color: C.green },
+    { num: "09", title: "Cross-Service Communication",  color: C.orange },
+    { num: "10", title: "Frontend & Client Interaction", color: C.purple },
+    { num: "11", title: "Database Schemas",             color: C.red },
+    { num: "12", title: "Infrastructure & Observability", color: C.accent },
+    { num: "13", title: "In-App Team Messenger",        color: C.accentLt },
+    { num: "14", title: "Future Scopes",                color: C.orange },
   ];
 
   items.forEach((item, i) => {
-    const yPos = 1.7 + i * 0.58;
+    const col = Math.floor(i / 7);
+    const row = i % 7;
+    const xPos = col === 0 ? 1.0 : 7.2;
+    const yPos = 1.7 + row * 0.7;
     // number badge
     slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
-      x: 1.0, y: yPos, w: 0.7, h: 0.42,
+      x: xPos, y: yPos, w: 0.7, h: 0.42,
       fill: { color: item.color, transparency: 80 },
       line: { color: item.color, width: 1 },
       rectRadius: 0.08,
     });
     slide.addText(item.num, {
-      x: 1.0, y: yPos, w: 0.7, h: 0.42,
+      x: xPos, y: yPos, w: 0.7, h: 0.42,
       fontSize: 13, fontFace: "Segoe UI", bold: true,
       color: item.color, align: "center",
     });
     // title text
     slide.addText(item.title, {
-      x: 1.9, y: yPos, w: 8, h: 0.42,
+      x: xPos + 0.9, y: yPos, w: 4.8, h: 0.42,
       fontSize: 16, fontFace: "Segoe UI", color: C.white,
     });
     // subtle line
     slide.addShape(pptx.shapes.RECTANGLE, {
-      x: 1.9, y: yPos + 0.44, w: 8, h: 0.01, fill: { color: C.grayDk },
+      x: xPos + 0.9, y: yPos + 0.44, w: 4.8, h: 0.01, fill: { color: C.grayDk },
     });
   });
 }
@@ -490,28 +494,6 @@ let slideNum = 0;
   addSubtitle(slide, "CRUD operations for cloud asset provisioning. Controller: ResourceController.java");
   addFooter(slide, slideNum, TOTAL_SLIDES);
 
-  const methods = [
-    { method: "POST",   color: C.green },
-    { method: "GET",    color: C.accentLt },
-    { method: "GET",    color: C.accentLt },
-    { method: "PUT",    color: C.orange },
-    { method: "DELETE", color: C.red },
-  ];
-  const endpoints = [
-    "/api/resources",
-    "/api/resources?page=0&size=10",
-    "/api/resources/{id}",
-    "/api/resources/{id}",
-    "/api/resources/{id}",
-  ];
-  const descriptions = [
-    "Create a cloud resource (triggers OpenFeign call to Billing Service for budget deduction; rolls back on failure)",
-    "List all cloud resources with pagination support (default: 10 per page, sorted by createdAt)",
-    "Retrieve a specific cloud resource by its unique ID",
-    "Update an existing resource's name, type, team, or cost",
-    "Terminate a resource via soft delete (sets status to TERMINATED)",
-  ];
-
   const tableRows2 = [
     [
       { text: "Method", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } },
@@ -519,54 +501,25 @@ let slideNum = 0;
       { text: "Description", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } },
     ],
   ];
-
-  methods.forEach((m, i) => {
+  const items2 = [
+    { m: "POST", c: C.green, e: "/api/resources", d: "Create cloud resource & trigger cost deduction (rolls back on failure)." },
+    { m: "GET", c: C.accentLt, e: "/api/resources", d: "List all cloud resources with pagination support." },
+    { m: "GET", c: C.accentLt, e: "/api/resources/{id}/terraform", d: "Generate Terraform IaC script for the resource." },
+    { m: "POST", c: C.green, e: "/api/resources/{id}/chaos", d: "Chaos Engineering: Simulate outage by safely stopping the EC2 instance." },
+    { m: "POST", c: C.green, e: "/api/resources/{id}/recover", d: "Recover instance from simulated outage to active state." },
+    { m: "GET", c: C.accentLt, e: "/api/resources/{id}/health", d: "Check the health status of a specific resource." },
+    { m: "GET", c: C.accentLt, e: "/api/devops/pipeline", d: "Generate CI/CD pipeline template based on tech stack." },
+    { m: "DELETE", c: C.red, e: "/api/resources/{id}", d: "Terminate a resource via soft delete (sets status to TERMINATED)." },
+  ];
+  items2.forEach((item, i) => {
     const bgColor = i % 2 === 0 ? C.tableBg : C.tableAlt;
     tableRows2.push([
-      { text: m.method, options: { fontSize: 11, fontFace: "Segoe UI", color: m.color, fill: { color: bgColor }, align: "center", valign: "middle", bold: true } },
-      { text: endpoints[i], options: { fontSize: 10, fontFace: "Consolas", color: C.grayLt, fill: { color: bgColor }, align: "left", valign: "middle" } },
-      { text: descriptions[i], options: { fontSize: 10, fontFace: "Segoe UI", color: C.grayLt, fill: { color: bgColor }, align: "left", valign: "middle" } },
+      { text: item.m, options: { fontSize: 10, fontFace: "Segoe UI", color: item.c, fill: { color: bgColor }, align: "center", bold: true } },
+      { text: item.e, options: { fontSize: 9, fontFace: "Consolas", color: C.grayLt, fill: { color: bgColor } } },
+      { text: item.d, options: { fontSize: 9, fontFace: "Segoe UI", color: C.grayLt, fill: { color: bgColor } } }
     ]);
   });
-
-  slide.addTable(tableRows2, {
-    x: 0.4, y: 2.1, w: 12.5,
-    colW: [1.2, 3.8, 7.5],
-    rowH: 0.75,
-    border: { type: "solid", pt: 0.5, color: C.grayDk },
-  });
-
-  // Request body example
-  slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
-    x: 0.4, y: 5.9, w: 6.0, h: 1.35,
-    fill: { color: "0D1117" }, rectRadius: 0.1,
-    line: { color: C.grayDk, width: 0.8 },
-  });
-  slide.addText("Request Body — POST /api/resources", {
-    x: 0.6, y: 5.75, w: 5.5, h: 0.3,
-    fontSize: 9, fontFace: "Segoe UI", bold: true, color: C.accent,
-  });
-  slide.addText('{ "name": "web-server-01", "type": "VM",\n  "teamId": 1, "costPerHour": 25.00 }', {
-    x: 0.6, y: 6.1, w: 5.6, h: 1.0,
-    fontSize: 10, fontFace: "Consolas", color: C.green,
-    lineSpacingMultiple: 1.3,
-  });
-
-  // Entity fields
-  slide.addShape(pptx.shapes.ROUNDED_RECTANGLE, {
-    x: 6.7, y: 5.9, w: 6.2, h: 1.35,
-    fill: { color: "0D1117" }, rectRadius: 0.1,
-    line: { color: C.grayDk, width: 0.8 },
-  });
-  slide.addText("Entity: CloudResource", {
-    x: 6.9, y: 5.75, w: 5.5, h: 0.3,
-    fontSize: 9, fontFace: "Segoe UI", bold: true, color: C.purple,
-  });
-  slide.addText("Fields: id, name, type (VM/STORAGE/DATABASE),\nteamId, costPerHour, status (ACTIVE/TERMINATED), createdAt", {
-    x: 6.9, y: 6.1, w: 5.8, h: 1.0,
-    fontSize: 10, fontFace: "Consolas", color: C.grayLt,
-    lineSpacingMultiple: 1.3,
-  });
+  slide.addTable(tableRows2, { x: 0.4, y: 2.0, w: 12.5, colW: [1.2, 4.0, 7.3], rowH: 0.55, border: { type: "solid", pt: 0.5, color: C.grayDk } });
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -640,6 +593,73 @@ let slideNum = 0;
     "Fields: id, teamId, resourceName, amount, action, createdAt",
     "Actions: DEDUCTION, REFUND",
   ], C.purple);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SLIDE 8.1 — Auth Service APIs
+// ════════════════════════════════════════════════════════════════════
+{
+  slideNum++;
+  const slide = pptx.addSlide();
+  addBackground(slide);
+  addSectionTag(slide, "07 — AUTH SERVICE");
+  addTitle(slide, "Auth Service APIs (Port 8083)");
+  addSubtitle(slide, "User authentication, registration, and JWT token management.");
+  addFooter(slide, slideNum, TOTAL_SLIDES);
+
+  const tableRowsA = [
+    [{ text: "Method", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } },
+     { text: "Endpoint", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } },
+     { text: "Description", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } }]
+  ];
+  const itemsA = [
+    { m: "POST", c: C.green, e: "/api/auth/register", d: "Register a new user account with a team association." },
+    { m: "POST", c: C.green, e: "/api/auth/login", d: "Authenticate credentials and generate a JWT for session management." },
+    { m: "GET", c: C.accentLt, e: "/api/logs", d: "Gateway endpoint to proxy Splunk log retrieval for debugging." },
+  ];
+  itemsA.forEach((item, i) => {
+    const bgColor = i % 2 === 0 ? C.tableBg : C.tableAlt;
+    tableRowsA.push([
+      { text: item.m, options: { fontSize: 11, fontFace: "Segoe UI", color: item.c, fill: { color: bgColor }, align: "center", bold: true } },
+      { text: item.e, options: { fontSize: 10, fontFace: "Consolas", color: C.grayLt, fill: { color: bgColor } } },
+      { text: item.d, options: { fontSize: 10, fontFace: "Segoe UI", color: C.grayLt, fill: { color: bgColor } } }
+    ]);
+  });
+  slide.addTable(tableRowsA, { x: 0.4, y: 2.1, w: 12.5, colW: [1.2, 3.8, 7.5], rowH: 0.75, border: { type: "solid", pt: 0.5, color: C.grayDk } });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// SLIDE 8.2 — Notification Service APIs
+// ════════════════════════════════════════════════════════════════════
+{
+  slideNum++;
+  const slide = pptx.addSlide();
+  addBackground(slide);
+  addSectionTag(slide, "08 — NOTIFICATION SERVICE");
+  addTitle(slide, "Notification Service APIs (Port 8084)");
+  addSubtitle(slide, "Provides real-time SSE streams, team chat messaging, and AI integrations.");
+  addFooter(slide, slideNum, TOTAL_SLIDES);
+
+  const tableRowsN = [
+    [{ text: "Method", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } },
+     { text: "Endpoint", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } },
+     { text: "Description", options: { bold: true, fontSize: 11, fontFace: "Segoe UI", color: C.white, fill: { color: C.tableHead }, align: "center", valign: "middle" } }]
+  ];
+  const itemsN = [
+    { m: "GET", c: C.accentLt, e: "/api/sse/stream", d: "Subscribe to real-time Server-Sent Events (SSE) for instant UI updates." },
+    { m: "POST", c: C.green, e: "/api/chat", d: "Send a new chat message to a specific resource/budget context." },
+    { m: "GET", c: C.accentLt, e: "/api/chat/{type}/{id}", d: "Retrieve the historical chat messages for a specific entity." },
+    { m: "POST", c: C.green, e: "/api/ai/chat", d: "Query the Gemini AI Assistant with resource context for smart recommendations." },
+  ];
+  itemsN.forEach((item, i) => {
+    const bgColor = i % 2 === 0 ? C.tableBg : C.tableAlt;
+    tableRowsN.push([
+      { text: item.m, options: { fontSize: 11, fontFace: "Segoe UI", color: item.c, fill: { color: bgColor }, align: "center", bold: true } },
+      { text: item.e, options: { fontSize: 10, fontFace: "Consolas", color: C.grayLt, fill: { color: bgColor } } },
+      { text: item.d, options: { fontSize: 10, fontFace: "Segoe UI", color: C.grayLt, fill: { color: bgColor } } }
+    ]);
+  });
+  slide.addTable(tableRowsN, { x: 0.4, y: 2.1, w: 12.5, colW: [1.2, 3.8, 7.5], rowH: 0.8, border: { type: "solid", pt: 0.5, color: C.grayDk } });
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -936,6 +956,6 @@ let slideNum = 0;
 // ════════════════════════════════════════════════════════════════════
 // SAVE
 // ════════════════════════════════════════════════════════════════════
-const outputPath = "POC_Cloud_Presentation.pptx";
+const outputPath = "Cloud_POC_Full_Presentation_V3.pptx";
 await pptx.writeFile({ fileName: outputPath });
 console.log(`✅ Presentation saved to: ${outputPath}`);

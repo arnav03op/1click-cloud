@@ -31,8 +31,10 @@ export const api = {
   },
 
   // Resources
-  getResources: async (page = 0, size = 10) => {
-    const res = await fetch(`${API_BASE_URL}/resources?page=${page}&size=${size}&sort=createdAt,desc`, { headers: getAuthHeaders() });
+  getResources: async (page = 0, size = 10, status = null) => {
+    let url = `${API_BASE_URL}/resources?page=${page}&size=${size}&sort=createdAt,desc`;
+    if (status) url += `&status=${status}`;
+    const res = await fetch(url, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Failed to fetch resources');
     return await res.json();
   },
@@ -55,12 +57,46 @@ export const api = {
     if (!res.ok) throw new Error('Failed to delete resource');
   },
 
+  checkResourceHealth: async (id) => {
+    const res = await fetch(`${API_BASE_URL}/resources/${id}/health`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error('Health check failed');
+    return res.json();
+  },
+
+  getTerraform: async (id) => {
+    const res = await fetch(`${API_BASE_URL}/resources/${id}/terraform`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to generate Terraform');
+    return res.json();
+  },
+
+  simulateOutage: async (id) => {
+    const res = await fetch(`${API_BASE_URL}/resources/${id}/chaos`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to simulate outage');
+    return res.json();
+  },
+
+  recoverResource: async (id) => {
+    const res = await fetch(`${API_BASE_URL}/resources/${id}/recover`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) throw new Error('Failed to recover resource');
+    return res.json();
+  },
+
   // Budgets
-  getBudgets: async () => {
-    const res = await fetch(`${API_BASE_URL}/budgets`, { headers: getAuthHeaders() });
+  getBudgets: async (page = 0, size = 9) => {
+    const res = await fetch(`${API_BASE_URL}/budgets?page=${page}&size=${size}&sort=createdAt,desc`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Failed to fetch budgets');
     const data = await res.json();
-    return data.content !== undefined ? data.content : data;
+    return data;
   },
 
   createBudget: async (budgetData) => {
@@ -95,5 +131,12 @@ export const api = {
     });
     if (!res.ok) throw new Error('Failed to send chat message');
     return res.json();
+  },
+
+  // Splunk Logs
+  getLogs: async () => {
+    const res = await fetch(`${API_BASE_URL}/logs`, { headers: getAuthHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch audit logs');
+    return await res.json();
   }
 };

@@ -17,6 +17,7 @@ export default function Login({ setToken, onSwitchToRegister }) {
       if (res.token) {
         localStorage.setItem('token', res.token);
         localStorage.setItem('username', res.username);
+        localStorage.setItem('roles', JSON.stringify(res.roles || []));
         setToken(res.token);
       } else {
         setError('Login failed: ' + (res.message || 'Unknown error'));
@@ -29,15 +30,15 @@ export default function Login({ setToken, onSwitchToRegister }) {
   };
 
   return (
-    <div className="light-auth-container">
+    <div className="auth-container">
       <div className="auth-card animate-fade-in">
-        <div className="auth-logo-placeholder">
-          <div className="auth-logo-icon">C</div>
-          <div className="auth-logo-text">1click</div>
+        <div className="auth-logo">
+          <img src="/new-logo.png" alt="1Click Logo" className="auth-logo-image" />
+          <div className="auth-logo-text">1Click</div>
         </div>
         
-        <h2 className="auth-title">Welcome Back</h2>
-        <p className="auth-subtitle">Sign in to access your cloud workspace</p>
+        <h2 className="auth-title">Sign in</h2>
+        <p className="auth-subtitle">Access your cloud management console</p>
         
         {error && <div className="auth-badge auth-badge-error">{error}</div>}
         
@@ -65,12 +66,12 @@ export default function Login({ setToken, onSwitchToRegister }) {
             />
           </div>
           <button type="submit" className="auth-btn" disabled={loading}>
-            {loading ? 'Logging in...' : 'Log In'}
+            {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
         
         <div className="auth-footer">
-          Don't have an account? <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToRegister(); }}>Register here</a>
+          New to 1Click? <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToRegister(); }}>Create an account</a>
         </div>
       </div>
     </div>

@@ -53,4 +53,26 @@ public class ResourceRequest {
     public void setCostPerHour(BigDecimal costPerHour) {
         this.costPerHour = costPerHour;
     }
+
+    // Optional: trigger mock data seeding on S3 bucket creation
+    private Boolean autoSeed;
+
+    public Boolean getAutoSeed() {
+        return autoSeed;
+    }
+
+    public void setAutoSeed(Boolean autoSeed) {
+        this.autoSeed = autoSeed;
+    }
+
+    // Optional: advanced configuration overrides (e.g., instanceType for EC2)
+    private java.util.Map<String, String> configurations;
+
+    public java.util.Map<String, String> getConfigurations() {
+        return configurations;
+    }
+
+    public void setConfigurations(java.util.Map<String, String> configurations) {
+        this.configurations = configurations;
+    }
 }

@@ -20,6 +20,12 @@ spring:
             predicates:
               - Path=/api/resources/**
 
+          # Route requests to DevOps Tools (hosted in Resource Service)
+          - id: devops-service
+            uri: ${RESOURCE_SERVICE_URL:http://localhost:8081}
+            predicates:
+              - Path=/api/devops/**
+
           # Route requests to Billing Service — budgets
           - id: billing-service-budgets
             uri: ${BILLING_SERVICE_URL:http://localhost:8082}
@@ -41,4 +47,15 @@ spring:
 # JWT Configuration (shared secret with auth-service)
 jwt:
   secret: ${JWT_SECRET:mySecretKeyForPocThatIsLongEnoughForHS256AlgorithmRequirements!}
+
+# ─── Distributed Tracing (OpenTelemetry → Jaeger) ───
+management:
+  tracing:
+    sampling:
+      probability: 1.0      # Trace 100% of requests (use 0.1 for 10% in production)
+    propagation:
+      type: w3c              # W3C Trace Context (traceparent header)
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
 

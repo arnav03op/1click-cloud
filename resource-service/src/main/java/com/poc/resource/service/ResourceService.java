@@ -5,6 +5,9 @@ import com.poc.resource.dto.ResourceRequest;
 import com.poc.resource.entity.CloudResource;
 import com.poc.resource.exception.InsufficientFundsException;
 import com.poc.resource.feign.BillingServiceClient;
+import com.poc.resource.provider.CloudProvider;
+import com.poc.resource.provider.CloudProviderFactory;
+import com.poc.resource.provider.ProvisionResult;
 import com.poc.resource.repository.CloudResourceRepository;
 import feign.FeignException;
 import jakarta.persistence.EntityNotFoundException;
@@ -14,35 +17,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.poc.resource.config.RabbitMQConfig;
 import com.poc.resource.model.ActivityEvent;
-
-import software.amazon.awssdk.services.ec2.Ec2Client;
-import software.amazon.awssdk.services.ec2.model.RunInstancesRequest;
-import software.amazon.awssdk.services.ec2.model.RunInstancesResponse;
-import software.amazon.awssdk.services.ec2.model.InstanceType;
-import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
-import software.amazon.awssdk.services.s3.model.DeleteBucketRequest;
-import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.CreateQueueRequest;
-import software.amazon.awssdk.services.sqs.model.DeleteQueueRequest;
-import software.amazon.awssdk.services.sns.SnsClient;
-import software.amazon.awssdk.services.sns.model.CreateTopicRequest;
-import software.amazon.awssdk.services.sns.model.DeleteTopicRequest;
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
-import software.amazon.awssdk.services.dynamodb.model.DeleteTableRequest;
-import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
-import software.amazon.awssdk.services.dynamodb.model.KeyType;
-import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
-import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
-import software.amazon.awssdk.services.dynamodb.model.BillingMode;
 
 @Service
 public class ResourceService {
@@ -53,42 +32,18 @@ public class ResourceService {
     private final BillingServiceClient billingServiceClient;
     private final RabbitTemplate rabbitTemplate;
     private final ObjectMapper objectMapper;
-    private final S3Client s3Client;
-    private final Ec2Client ec2Client;
-    private final SqsClient sqsClient;
-    private final SnsClient snsClient;
-    private final DynamoDbClient dynamoDbClient;
-
-    @Value("${aws.ec2.ami-id:ami-1234567890abcdef0}")
-    private String amiId;
-
-    @Value("${aws.ec2.instance-type:t2.micro}")
-    private String instanceTypeStr;
-
-    @Value("${aws.ec2.subnet-id:}")
-    private String subnetId;
-
-    @Value("${aws.ec2.security-group-ids:}")
-    private String securityGroupIds;
+    private final CloudProviderFactory cloudProviderFactory;
 
     public ResourceService(CloudResourceRepository resourceRepository,
                            BillingServiceClient billingServiceClient,
                            RabbitTemplate rabbitTemplate,
                            ObjectMapper objectMapper,
-                           S3Client s3Client,
-                           Ec2Client ec2Client,
-                           SqsClient sqsClient,
-                           SnsClient snsClient,
-                           DynamoDbClient dynamoDbClient) {
+                           CloudProviderFactory cloudProviderFactory) {
         this.resourceRepository = resourceRepository;
         this.billingServiceClient = billingServiceClient;
         this.rabbitTemplate = rabbitTemplate;
         this.objectMapper = objectMapper;
-        this.s3Client = s3Client;
-        this.ec2Client = ec2Client;
-        this.sqsClient = sqsClient;
-        this.snsClient = snsClient;
-        this.dynamoDbClient = dynamoDbClient;
+        this.cloudProviderFactory = cloudProviderFactory;
     }
 
     /**
@@ -144,59 +99,24 @@ public class ResourceService {
                     "Unexpected error while contacting billing service for resource '" + saved.getName() + "'", ex);
         }
 
-        // 3. Provision real resource via AWS SDK
+        // 3. Provision real resource via the correct cloud provider
         try {
-            if ("AWS_S3_BUCKET".equals(saved.getType())) {
-                String bucketName = saved.getName().toLowerCase().replaceAll("[^a-z0-9-]", "-") + "-" + System.currentTimeMillis();
-                LOG.info("Provisioning S3 Bucket: {}", bucketName);
-                s3Client.createBucket(CreateBucketRequest.builder().bucket(bucketName).build());
-                saved.setAwsResourceId(bucketName);
-            } else if ("AWS_EC2_INSTANCE".equals(saved.getType())) {
-                LOG.info("Provisioning EC2 Instance for VM: {}", saved.getName());
-                software.amazon.awssdk.services.ec2.model.RunInstancesRequest.Builder requestBuilder = RunInstancesRequest.builder()
-                        .imageId(amiId)
-                        .instanceType(InstanceType.fromValue(instanceTypeStr))
-                        .minCount(1)
-                        .maxCount(1);
-                        
-                if (subnetId != null && !subnetId.trim().isEmpty()) {
-                    requestBuilder.subnetId(subnetId.trim());
-                }
-                if (securityGroupIds != null && !securityGroupIds.trim().isEmpty()) {
-                    requestBuilder.securityGroupIds(java.util.Arrays.asList(securityGroupIds.split(",")));
-                }
+            CloudProvider provider = cloudProviderFactory.getProvider(saved.getType());
+            ProvisionResult result = provider.provision(
+                    saved.getType(), saved.getName(), request.getConfigurations());
+            saved.setCloudResourceId(result.resourceId());
+            saved.setCloudProvider(result.providerName());
 
-                RunInstancesResponse response = ec2Client.runInstances(requestBuilder.build());
-                software.amazon.awssdk.services.ec2.model.Instance instance = response.instances().get(0);
-                String instanceId = instance.instanceId();
-                saved.setAwsResourceId(instanceId);
-            } else if ("AWS_SQS_QUEUE".equals(saved.getType())) {
-                String queueName = saved.getName().toLowerCase().replaceAll("[^a-z0-9-]", "-") + "-" + System.currentTimeMillis();
-                LOG.info("Provisioning SQS Queue: {}", queueName);
-                String queueUrl = sqsClient.createQueue(CreateQueueRequest.builder().queueName(queueName).build()).queueUrl();
-                saved.setAwsResourceId(queueUrl);
-            } else if ("AWS_SNS_TOPIC".equals(saved.getType())) {
-                String topicName = saved.getName().toLowerCase().replaceAll("[^a-z0-9-]", "-") + "-" + System.currentTimeMillis();
-                LOG.info("Provisioning SNS Topic: {}", topicName);
-                String topicArn = snsClient.createTopic(CreateTopicRequest.builder().name(topicName).build()).topicArn();
-                saved.setAwsResourceId(topicArn);
-            } else if ("AWS_DYNAMODB_TABLE".equals(saved.getType())) {
-                String tableName = saved.getName().toLowerCase().replaceAll("[^a-z0-9-]", "-") + "-" + System.currentTimeMillis();
-                LOG.info("Provisioning DynamoDB Table: {}", tableName);
-                dynamoDbClient.createTable(CreateTableRequest.builder()
-                        .tableName(tableName)
-                        .keySchema(KeySchemaElement.builder().attributeName("id").keyType(KeyType.HASH).build())
-                        .attributeDefinitions(AttributeDefinition.builder().attributeName("id").attributeType(ScalarAttributeType.S).build())
-                        .billingMode(BillingMode.PAY_PER_REQUEST)
-                        .build());
-                saved.setAwsResourceId(tableName);
+            // Auto-seed mock data if requested
+            if (Boolean.TRUE.equals(request.getAutoSeed())) {
+                provider.seedWithMockData(saved.getType(), result.resourceId());
             }
-            
+
             saved = resourceRepository.save(saved);
         } catch (Exception ex) {
-            LOG.error("ROLLBACK: Failed to provision AWS resource '{}' (type={}): {}",
+            LOG.error("ROLLBACK: Failed to provision resource '{}' (type={}): {}",
                     saved.getName(), saved.getType(), ex.getMessage(), ex);
-            throw new RuntimeException("AWS Provisioning failed for resource '" + saved.getName() + "': " + ex.getMessage(), ex);
+            throw new RuntimeException("Provisioning failed for resource '" + saved.getName() + "': " + ex.getMessage(), ex);
         }
 
         try {
@@ -214,6 +134,11 @@ public class ResourceService {
     @Transactional(readOnly = true)
     public Page<CloudResource> getAllResources(Pageable pageable) {
         return resourceRepository.findAll(pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CloudResource> getResourcesByStatus(String status, Pageable pageable) {
+        return resourceRepository.findByStatus(status, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -240,44 +165,16 @@ public class ResourceService {
         LOG.info("Terminated resource id={}, name='{}'", id, resource.getName());
         CloudResource saved = resourceRepository.save(resource);
 
-        // Terminate real resource via AWS SDK
+        // Terminate real resource via the correct cloud provider
         try {
-            if (saved.getAwsResourceId() != null) {
-                if ("AWS_S3_BUCKET".equals(saved.getType())) {
-                    LOG.info("AWS SDK: Emptying and Deleting S3 Bucket: {}", saved.getAwsResourceId());
-                    try {
-                        software.amazon.awssdk.services.s3.model.ListObjectsV2Response listRes = 
-                                s3Client.listObjectsV2(software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
-                                        .bucket(saved.getAwsResourceId()).build());
-                        for (software.amazon.awssdk.services.s3.model.S3Object object : listRes.contents()) {
-                            s3Client.deleteObject(software.amazon.awssdk.services.s3.model.DeleteObjectRequest.builder()
-                                    .bucket(saved.getAwsResourceId())
-                                    .key(object.key())
-                                    .build());
-                        }
-                        s3Client.deleteBucket(DeleteBucketRequest.builder().bucket(saved.getAwsResourceId()).build());
-                    } catch (Exception s3Ex) {
-                        LOG.warn("Failed to delete S3 bucket contents/bucket: {}", s3Ex.getMessage());
-                    }
-                } else if ("AWS_EC2_INSTANCE".equals(saved.getType())) {
-                    LOG.info("AWS SDK: Terminating EC2 Instance: {}", saved.getAwsResourceId());
-                    ec2Client.terminateInstances(TerminateInstancesRequest.builder()
-                            .instanceIds(saved.getAwsResourceId()).build());
-                } else if ("AWS_SQS_QUEUE".equals(saved.getType())) {
-                    LOG.info("AWS SDK: Deleting SQS Queue: {}", saved.getAwsResourceId());
-                    sqsClient.deleteQueue(DeleteQueueRequest.builder().queueUrl(saved.getAwsResourceId()).build());
-                } else if ("AWS_SNS_TOPIC".equals(saved.getType())) {
-                    LOG.info("AWS SDK: Deleting SNS Topic: {}", saved.getAwsResourceId());
-                    snsClient.deleteTopic(DeleteTopicRequest.builder().topicArn(saved.getAwsResourceId()).build());
-                } else if ("AWS_DYNAMODB_TABLE".equals(saved.getType())) {
-                    LOG.info("AWS SDK: Deleting DynamoDB Table: {}", saved.getAwsResourceId());
-                    dynamoDbClient.deleteTable(DeleteTableRequest.builder().tableName(saved.getAwsResourceId()).build());
-                }
+            if (saved.getCloudResourceId() != null) {
+                CloudProvider provider = cloudProviderFactory.getProvider(saved.getType());
+                provider.terminate(saved.getType(), saved.getCloudResourceId());
             } else {
-                LOG.warn("Cannot terminate AWS resource. No awsResourceId saved for resource '{}'", saved.getName());
+                LOG.warn("Cannot terminate cloud resource. No cloudResourceId saved for resource '{}'", saved.getName());
             }
         } catch (Exception ex) {
-            LOG.error("Failed to terminate AWS resource '{}' (type={}): {}",
+            LOG.error("Failed to terminate cloud resource '{}' (type={}): {}",
                     saved.getName(), saved.getType(), ex.getMessage(), ex);
             // We won't rollback DB on termination failure for this POC.
         }
@@ -292,5 +189,144 @@ public class ResourceService {
         }
 
         return saved;
+    }
+
+    /**
+     * Chaos Engineering: Simulate an outage by stopping the underlying compute instance.
+     * This is a safe, recoverable operation — the instance is stopped, not terminated.
+     */
+    @Transactional
+    public CloudResource simulateOutage(Long id) {
+        CloudResource resource = getResourceById(id);
+        CloudProvider provider = cloudProviderFactory.getProvider(resource.getType());
+        if (!provider.supportsChaos(resource.getType())) {
+            throw new IllegalArgumentException("Chaos Engineering is not supported for " + resource.getType());
+        }
+        if (!"ACTIVE".equals(resource.getStatus())) {
+            throw new IllegalStateException("Resource must be ACTIVE to simulate an outage. Current status: " + resource.getStatus());
+        }
+
+        // Stop the instance via the provider (safe — preserves data)
+        try {
+            provider.simulateOutage(resource.getType(), resource.getCloudResourceId());
+        } catch (Exception ex) {
+            LOG.error("Chaos Monkey: Failed to stop instance '{}': {}", resource.getName(), ex.getMessage());
+            throw new RuntimeException("Failed to stop instance: " + ex.getMessage(), ex);
+        }
+
+        resource.setStatus("OUTAGE_SIMULATED");
+        CloudResource saved = resourceRepository.save(resource);
+
+        try {
+            ActivityEvent event = new ActivityEvent("OUTAGE_SIMULATED", saved.getName(), saved.getTeamId());
+            String jsonMessage = objectMapper.writeValueAsString(event);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, RabbitMQConfig.ROUTING_KEY, jsonMessage);
+            LOG.info("Published OUTAGE_SIMULATED event to RabbitMQ for '{}'", saved.getName());
+        } catch (Exception e) {
+            LOG.error("Failed to publish RabbitMQ event", e);
+        }
+
+        return saved;
+    }
+
+    /**
+     * Chaos Engineering: Recover an instance from a simulated outage.
+     * Starts the stopped instance and restores ACTIVE status.
+     */
+    @Transactional
+    public CloudResource recoverResource(Long id) {
+        CloudResource resource = getResourceById(id);
+        if (!"OUTAGE_SIMULATED".equals(resource.getStatus())) {
+            throw new IllegalStateException("Resource must be in OUTAGE_SIMULATED state to recover. Current status: " + resource.getStatus());
+        }
+
+        // Start the instance via the provider
+        try {
+            CloudProvider provider = cloudProviderFactory.getProvider(resource.getType());
+            provider.recover(resource.getType(), resource.getCloudResourceId());
+        } catch (Exception ex) {
+            LOG.error("Recovery: Failed to start instance '{}': {}", resource.getName(), ex.getMessage());
+            throw new RuntimeException("Failed to start instance: " + ex.getMessage(), ex);
+        }
+
+        resource.setStatus("ACTIVE");
+        CloudResource saved = resourceRepository.save(resource);
+
+        try {
+            ActivityEvent event = new ActivityEvent("RECOVERED", saved.getName(), saved.getTeamId());
+            String jsonMessage = objectMapper.writeValueAsString(event);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_NAME, RabbitMQConfig.ROUTING_KEY, jsonMessage);
+            LOG.info("Published RECOVERED event to RabbitMQ for '{}'", saved.getName());
+        } catch (Exception e) {
+            LOG.error("Failed to publish RabbitMQ event", e);
+        }
+
+        return saved;
+    }
+
+    /**
+     * Generates production-ready HashiCorp Terraform HCL code for a given resource.
+     * This is a read-only operation — no cloud calls are made. Delegates to the
+     * provider so AWS emits {@code hashicorp/aws} blocks and GCP emits {@code hashicorp/google}.
+     */
+    public java.util.Map<String, String> generateTerraform(Long id) {
+        CloudResource resource = getResourceById(id);
+        CloudProvider provider = cloudProviderFactory.getProvider(resource.getType());
+        String code = provider.generateTerraform(resource);
+
+        java.util.Map<String, String> result = new java.util.LinkedHashMap<>();
+        result.put("code", code);
+        result.put("filename", resource.getName().toLowerCase().replaceAll("[^a-z0-9]", "_") + "_main.tf");
+        result.put("resourceName", resource.getName());
+        result.put("resourceType", resource.getType());
+        LOG.info("Terraform code generated for resource id={}, type={}", id, resource.getType());
+        return result;
+    }
+
+    /**
+     * Performs a live infrastructure health check on the underlying cloud resource.
+     * The provider runs the type-specific probes; this method wraps the outcome with
+     * metadata (status, timing, message).
+     */
+    public java.util.Map<String, Object> checkResourceHealth(Long id) {
+        CloudResource resource = getResourceById(id);
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("resourceId", resource.getId());
+        result.put("resourceName", resource.getName());
+        result.put("resourceType", resource.getType());
+        result.put("dbStatus", resource.getStatus());
+
+        if (!"ACTIVE".equals(resource.getStatus())) {
+            result.put("healthy", false);
+            result.put("message", "Resource is not ACTIVE (status: " + resource.getStatus() + ")");
+            return result;
+        }
+
+        String cloudId = resource.getCloudResourceId();
+        if (cloudId == null || cloudId.isBlank()) {
+            result.put("healthy", false);
+            result.put("message", "No cloud resource ID stored. Cannot verify infrastructure.");
+            return result;
+        }
+
+        long startTime = System.currentTimeMillis();
+        boolean allPassed = false;
+        Object checks = java.util.Collections.emptyList();
+        try {
+            CloudProvider provider = cloudProviderFactory.getProvider(resource.getType());
+            java.util.Map<String, Object> probe = provider.healthCheck(resource.getType(), cloudId);
+            allPassed = Boolean.TRUE.equals(probe.get("healthy"));
+            checks = probe.getOrDefault("checks", java.util.Collections.emptyList());
+        } catch (Exception e) {
+            LOG.error("Health check failed for resource {}: {}", id, e.getMessage());
+        }
+
+        long duration = System.currentTimeMillis() - startTime;
+        result.put("healthy", allPassed);
+        result.put("checks", checks);
+        result.put("durationMs", duration);
+        result.put("message", allPassed ? "All checks passed" : "One or more checks failed");
+        LOG.info("Health check for resource {} ({}): healthy={}, duration={}ms", id, resource.getType(), allPassed, duration);
+        return result;
     }
 }

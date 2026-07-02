@@ -17,7 +17,7 @@ export default function Register({ onSwitchToLogin }) {
     setLoading(true);
     try {
       await api.register({ username, email, password });
-      setSuccess('Registration successful! Please login.');
+      setSuccess('Account created successfully! Redirecting to sign in...');
       setTimeout(() => {
         onSwitchToLogin();
       }, 2000);
@@ -29,15 +29,15 @@ export default function Register({ onSwitchToLogin }) {
   };
 
   return (
-    <div className="light-auth-container">
+    <div className="auth-container">
       <div className="auth-card animate-fade-in">
-        <div className="auth-logo-placeholder">
-          <div className="auth-logo-icon">C</div>
-          <div className="auth-logo-text">1click</div>
+        <div className="auth-logo">
+          <img src="/new-logo.png" alt="1Click Logo" className="auth-logo-image" />
+          <div className="auth-logo-text">1Click</div>
         </div>
         
-        <h2 className="auth-title">Create Account</h2>
-        <p className="auth-subtitle">Join us to manage your cloud resources</p>
+        <h2 className="auth-title">Create account</h2>
+        <p className="auth-subtitle">Get started with cloud resource management</p>
         
         {error && <div className="auth-badge auth-badge-error">{error}</div>}
         {success && <div className="auth-badge auth-badge-success">{success}</div>}
@@ -55,7 +55,7 @@ export default function Register({ onSwitchToLogin }) {
             />
           </div>
           <div className="auth-input-group">
-            <label>Email</label>
+            <label>Email address</label>
             <input 
               type="email" 
               className="auth-input" 
@@ -77,12 +77,12 @@ export default function Register({ onSwitchToLogin }) {
             />
           </div>
           <button type="submit" className="auth-btn" disabled={loading}>
-            {loading ? 'Registering...' : 'Register'}
+            {loading ? 'Creating account...' : 'Create account'}
           </button>
         </form>
         
         <div className="auth-footer">
-          Already have an account? <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToLogin(); }}>Log in</a>
+          Already have an account? <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToLogin(); }}>Sign in</a>
         </div>
       </div>
     </div>

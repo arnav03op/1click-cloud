@@ -29,3 +29,7 @@ splunk-data/
 
 # --- Tools ---
 .tools/
+
+# --- GCP service-account keys (never commit) ---
+resource-service/gcp-secrets/*.json
+gcp-key.json

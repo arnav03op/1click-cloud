@@ -18,8 +18,12 @@ public class CloudResource {
     @Column(nullable = false, length = 50)
     private String type; // VM, STORAGE_BUCKET, DATABASE
 
-    @Column(name = "aws_resource_id")
-    private String awsResourceId;
+    @Column(name = "cloud_provider", nullable = false, length = 10)
+    private String cloudProvider = "AWS";   // "AWS" or "GCP"
+
+    // Renamed from aws_resource_id → cloud_resource_id to be cloud-agnostic
+    @Column(name = "cloud_resource_id")
+    private String cloudResourceId;
 
     @Column(name = "team_id", nullable = false)
     private Long teamId;
@@ -67,12 +71,34 @@ public class CloudResource {
         this.type = type;
     }
 
-    public String getAwsResourceId() {
-        return awsResourceId;
+    // ---- Cloud-agnostic accessors ----
+
+    public String getCloudProvider() {
+        return cloudProvider;
     }
 
+    public void setCloudProvider(String cloudProvider) {
+        this.cloudProvider = cloudProvider;
+    }
+
+    public String getCloudResourceId() {
+        return cloudResourceId;
+    }
+
+    public void setCloudResourceId(String cloudResourceId) {
+        this.cloudResourceId = cloudResourceId;
+    }
+
+    // ---- Deprecated backward-compat wrappers (delegate to cloudResourceId) ----
+
+    @Deprecated
+    public String getAwsResourceId() {
+        return cloudResourceId;
+    }
+
+    @Deprecated
     public void setAwsResourceId(String awsResourceId) {
-        this.awsResourceId = awsResourceId;
+        this.cloudResourceId = awsResourceId;
     }
 
     public Long getTeamId() {

@@ -37,9 +37,13 @@ public class ResourceController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
-    @Operation(summary = "List all resources (paginated)")
+    @Operation(summary = "List all resources (paginated), optionally filtered by status")
     public ResponseEntity<Page<CloudResource>> getAllResources(
+            @RequestParam(value = "status", required = false) String status,
             @PageableDefault(size = 10, sort = "createdAt") Pageable pageable) {
+        if (status != null && !status.isBlank()) {
+            return ResponseEntity.ok(resourceService.getResourcesByStatus(status.toUpperCase(), pageable));
+        }
         return ResponseEntity.ok(resourceService.getAllResources(pageable));
     }
 
@@ -63,6 +67,38 @@ public class ResourceController {
     @Operation(summary = "Terminate a resource (soft delete)")
     public ResponseEntity<CloudResource> terminateResource(@PathVariable Long id) {
         return ResponseEntity.ok(resourceService.terminateResource(id));
+    }
+
+    @GetMapping("/{id}/health")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @Operation(summary = "Run infrastructure health check",
+               description = "Performs a live connectivity and read/write validation against the actual AWS resource.")
+    public ResponseEntity<java.util.Map<String, Object>> checkResourceHealth(@PathVariable Long id) {
+        return ResponseEntity.ok(resourceService.checkResourceHealth(id));
+    }
+
+    @GetMapping("/{id}/terraform")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @Operation(summary = "Export resource as Terraform HCL",
+               description = "Generates production-ready HashiCorp Terraform code for the resource. Read-only, no AWS calls made.")
+    public ResponseEntity<java.util.Map<String, String>> generateTerraform(@PathVariable Long id) {
+        return ResponseEntity.ok(resourceService.generateTerraform(id));
+    }
+
+    @PostMapping("/{id}/chaos")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Simulate outage (Chaos Engineering)",
+               description = "Safely stops an EC2 instance to simulate a server crash. The instance can be recovered.")
+    public ResponseEntity<CloudResource> simulateOutage(@PathVariable Long id) {
+        return ResponseEntity.ok(resourceService.simulateOutage(id));
+    }
+
+    @PostMapping("/{id}/recover")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Recover from simulated outage",
+               description = "Restarts an EC2 instance that was stopped by Chaos Engineering and restores ACTIVE status.")
+    public ResponseEntity<CloudResource> recoverResource(@PathVariable Long id) {
+        return ResponseEntity.ok(resourceService.recoverResource(id));
     }
 }
 

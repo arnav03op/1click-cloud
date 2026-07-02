@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Login from './components/Login';
 import Register from './components/Register';
 import Dashboard from './components/Dashboard';
+import AIChatWidget from './components/AIChatWidget';
 
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem('token'));
@@ -14,7 +15,12 @@ export default function App() {
   }, [token]);
 
   if (token) {
-    return <Dashboard setToken={setToken} />;
+    return (
+      <>
+        <Dashboard setToken={setToken} />
+        <AIChatWidget />
+      </>
+    );
   }
 
   if (view === 'register') {
